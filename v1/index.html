@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Αναζήτηση αιθουσών | Πανεπιστημιακή βιβλιοθήκη</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a>
+  <header>
+    <div class="wrap">
+      <p>Πανεπιστημιακή βιβλιοθήκη</p>
+      <nav aria-label="Κύρια πλοήγηση">
+        <a href="index.html" aria-current="page">Αναζήτηση αιθουσών</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+    <h1>Βρείτε αίθουσα μελέτης</h1>
+    <p>Οι αίθουσες είναι κοινόχρηστες. Κλείνετε μία θέση για κάθε άτομο της ομάδας σας.</p>
+    <noscript><p>Ενεργοποιήστε τη JavaScript για να χρησιμοποιήσετε την αναζήτηση.</p></noscript>
+    <form id="search" class="panel" novalidate hidden>
+      <p>Όλα τα πεδία είναι υποχρεωτικά.</p>
+      <div class="fields">
+        <div>
+          <label for="date">Ημερομηνία</label>
+          <input id="date" type="date" required>
+        </div>
+        <div>
+          <label for="people">Αριθμός ατόμων (1–8)</label>
+          <input id="people" type="number" min="1" max="8" step="1" required>
+        </div>
+        <div>
+          <label for="start">Ώρα έναρξης</label>
+          <input id="start" type="time" required>
+        </div>
+        <div>
+          <label for="end">Ώρα λήξης</label>
+          <input id="end" type="time" required>
+        </div>
+      </div>
+      <button type="submit">Αναζήτηση διαθέσιμων θέσεων</button>
+    </form>
+    <section aria-labelledby="results-title">
+      <h2 id="results-title" hidden>Αποτελέσματα αναζήτησης</h2>
+      <p id="search-status" role="status"></p>
+      <ul class="results" id="results" hidden></ul>
+    </section>
+  </main>
+  <footer><div class="wrap">Δοκιμαστική υπηρεσία κρατήσεων</div></footer>
+</body>
+</html>

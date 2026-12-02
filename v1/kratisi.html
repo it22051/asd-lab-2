@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Κράτηση θέσεων | Πανεπιστημιακή βιβλιοθήκη</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a>
+  <header>
+    <div class="wrap">
+      <p>Πανεπιστημιακή βιβλιοθήκη</p>
+      <nav aria-label="Κύρια πλοήγηση">
+        <a id="back" href="index.html">Επιστροφή στην αναζήτηση</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+    <h1>Κράτηση θέσεων</h1>
+    <noscript><p>Ενεργοποιήστε τη JavaScript για να χρησιμοποιήσετε τη φόρμα κράτησης.</p></noscript>
+    <p id="selection" class="selection"></p>
+    <form id="booking" class="panel" novalidate hidden>
+      <p>Όλα τα πεδία είναι υποχρεωτικά.</p>
+      <div class="fields">
+        <div>
+          <label for="first-name">Όνομα</label>
+          <input id="first-name" autocomplete="given-name" required>
+        </div>
+        <div>
+          <label for="last-name">Επώνυμο</label>
+          <input id="last-name" autocomplete="family-name" required>
+        </div>
+        <div>
+          <label for="student-id">Αριθμός μητρώου (ΑΜ)</label>
+          <input id="student-id" required>
+        </div>
+        <div>
+          <label for="people">Αριθμός ατόμων (1–8)</label>
+          <input id="people" type="number" min="1" max="8" step="1" required>
+        </div>
+      </div>
+      <button type="submit">Επιβεβαίωση κράτησης</button>
+    </form>
+    <p id="booking-error" class="error" role="alert"></p>
+    <div id="confirmation" role="status"></div>
+  </main>
+  <footer><div class="wrap">Δοκιμαστική υπηρεσία κρατήσεων</div></footer>
+</body>
+</html>
