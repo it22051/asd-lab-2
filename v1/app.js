@@ -2,7 +2,8 @@
 
 const rooms = [
   { id: "Α1", capacity: 4 },
-  { id: "Β1", capacity: 8 }
+  { id: "Β1", capacity: 8 },
+  { id: "C1", capacity: 6 }
 ];
 
 const sampleBookings = [
