@@ -84,9 +84,9 @@ function fieldError(field) {
   return "";
 }
 
-function validate(form, extraError) {
+function validate(form, extraError = () => "") {
   let firstInvalid;
-  for (const field of form.querySelectorAll("input")) {
+  for (const field of form.querySelectorAll("input, select")) {
     const message = fieldError(field) || extraError(field);
     showError(field, message);
     if (message && !firstInvalid) firstInvalid = field;
@@ -95,13 +95,28 @@ function validate(form, extraError) {
   return !firstInvalid;
 }
 
+const demoLabel = "Λειτουργία επίδειξης";
+
+async function fetchRooms(period) {
+  const response = await fetch("/api/rooms?" + new URLSearchParams(period), { cache: "no-store" });
+  if (response.status === 400) {
+    return { error: (await response.json()).error };
+  }
+  if (!response.ok) throw new Error();
+  const options = await response.json();
+  if (!Array.isArray(options)) throw new Error();
+  return { options };
+}
+
 function initSearch(form, params) {
   const { date, start, end, people } = form.elements;
   const title = document.getElementById("results-title");
   const status = document.getElementById("search-status");
   const results = document.getElementById("results");
+  let searchVersion = 0;
 
-  function search() {
+  async function search() {
+    const version = ++searchVersion;
     title.hidden = true;
     results.hidden = true;
     results.replaceChildren();
@@ -114,36 +129,60 @@ function initSearch(form, params) {
     })) return;
 
     const period = { date: date.value, start: start.value, end: end.value, people: people.valueAsNumber };
-    let bookings;
+    status.textContent = "Αναζήτηση αιθουσών…";
+    let options;
+    let demo = false;
     try {
-      bookings = [...sampleBookings, ...savedBookings()];
+      const response = await fetchRooms(period);
+      if (version !== searchVersion) return;
+      if (response.error) {
+        status.textContent = response.error;
+        return;
+      }
+      options = response.options;
     } catch {
-      status.textContent = "Η τοπική αποθήκευση κρατήσεων δεν είναι διαθέσιμη.";
-      return;
+      if (version !== searchVersion) return;
+      demo = true;
+      try {
+        const bookings = [...sampleBookings, ...savedBookings()];
+        options = rooms.map(room => {
+          const seats = availableSeats(room, period, bookings);
+          return { ...room, available_seats: seats, free: seats >= period.people };
+        });
+      } catch {
+        status.textContent = demoLabel + " · Η τοπική αποθήκευση κρατήσεων δεν είναι διαθέσιμη.";
+        return;
+      }
     }
 
-    for (const room of rooms) {
-      const seats = availableSeats(room, period, bookings);
-      if (seats < period.people) continue;
-
+    let count = 0;
+    for (const room of options) {
       const item = document.createElement("li");
       const label = document.createElement("p");
-      label.textContent = `${room.id} · ${seats} από ${room.capacity} θέσεις διαθέσιμες`;
-      const link = document.createElement("a");
-      link.className = "booking-link";
-      link.textContent = "Κράτηση";
-      link.setAttribute("aria-label", `Κράτηση στην αίθουσα ${room.id}`);
-      link.href = "kratisi.html?" + new URLSearchParams({ ...period, room: room.id });
-      item.append(label, link);
+      label.textContent = `${room.id} · ${room.available_seats} από ${room.capacity} θέσεις διαθέσιμες`;
+      item.append(label);
+      if (room.free) {
+        count++;
+        const link = document.createElement("a");
+        link.className = "booking-link";
+        link.textContent = "Κράτηση";
+        link.setAttribute("aria-label", `Κράτηση στην αίθουσα ${room.id}`);
+        link.href = "kratisi.html?" + new URLSearchParams({ ...period, room: room.id });
+        item.append(link);
+      } else {
+        const unavailable = document.createElement("p");
+        unavailable.textContent = "Μη διαθέσιμη για την ομάδα σας";
+        item.append(unavailable);
+      }
       results.append(item);
     }
 
-    const count = results.childElementCount;
     title.hidden = false;
-    results.hidden = !count;
-    status.textContent = count
-      ? (count === 1 ? "Βρέθηκε 1 αίθουσα." : `Βρέθηκαν ${count} αίθουσες.`)
+    results.hidden = !options.length;
+    const message = count
+      ? (count === 1 ? "Βρέθηκε 1 διαθέσιμη αίθουσα." : `Βρέθηκαν ${count} διαθέσιμες αίθουσες.`)
       : "Καμία αίθουσα δεν χωρά την ομάδα σε όλο το διάστημα. Αλλάξτε τα κριτήρια και δοκιμάστε ξανά.";
+    status.textContent = demo ? demoLabel + " · " + message : message;
   }
 
   form.addEventListener("submit", event => {
@@ -151,6 +190,7 @@ function initSearch(form, params) {
     search();
   });
   form.addEventListener("input", event => {
+    searchVersion++;
     showError(event.target, "");
     if (event.target === start) showError(end, "");
     title.hidden = true;
@@ -161,7 +201,7 @@ function initSearch(form, params) {
   form.hidden = false;
   const period = periodFrom(params);
   if (period) {
-    for (const field of [date, start, end, people]) field.value = period[field.id];
+    for (const field of [date, start, end, people]) field.value = String(period[field.id]);
     search();
   }
 
@@ -182,23 +222,60 @@ function initBooking(form, params) {
     return;
   }
 
-  const { people } = form.elements;
+  const { people, purpose } = form.elements;
+  const submit = form.querySelector('button[type="submit"]');
+  const mode = document.createElement("p");
+  mode.setAttribute("role", "status");
+  selection.after(mode);
   const date = period.date.split("-").reverse().join("/");
   const summary = `Αίθουσα ${room.id} · ${date} · ${period.start}–${period.end}`;
   selection.textContent = summary;
-  people.value = period.people;
+  people.value = String(period.people);
   document.getElementById("back").href = "index.html?" + new URLSearchParams(period);
+  let submitting = false;
+  let demo = false;
+  let seats = room.capacity;
 
-  function capacityError(bookings) {
-    const seats = availableSeats(room, period, [...sampleBookings, ...bookings]);
-    return people.valueAsNumber > seats
-      ? `Διαθέσιμες θέσεις για όλο το διάστημα: ${seats}. Αλλάξτε τον αριθμό ατόμων ή επιστρέψτε στην αναζήτηση.`
+  function setDemo(active) {
+    demo = active;
+    mode.textContent = active ? demoLabel : "";
+  }
+
+  function demoSeats(bookings) {
+    return availableSeats(room, period, [...sampleBookings, ...bookings]);
+  }
+
+  function capacityError(available) {
+    return people.valueAsNumber > available
+      ? `Διαθέσιμες θέσεις για όλο το διάστημα: ${available}. Αλλάξτε τον αριθμό ατόμων ή επιστρέψτε στην αναζήτηση.`
       : "";
   }
 
   function showStorageError() {
     error.textContent = "Η τοπική αποθήκευση κρατήσεων δεν είναι διαθέσιμη. Η κράτηση δεν ολοκληρώθηκε.";
   }
+
+  function confirmBooking(booking, code) {
+    const heading = document.createElement("h2");
+    heading.tabIndex = -1;
+    heading.textContent = code ? "Η κράτηση επιβεβαιώθηκε" : "Η δοκιμαστική κράτηση επιβεβαιώθηκε";
+    const details = document.createElement("p");
+    const group = booking.people === 1 ? "1 άτομο" : `${booking.people} άτομα`;
+    details.textContent = `${summary} · ${group}`;
+    confirmation.append(heading, details);
+    if (code) {
+      const reference = document.createElement("p");
+      reference.textContent = "Κωδικός κράτησης: " + code;
+      confirmation.append(reference);
+    }
+    form.reset();
+    form.hidden = true;
+    heading.focus();
+  }
+
+  const initialAvailability = fetchRooms(period).then(response => {
+    seats = response.options?.find(option => option.id === room.id)?.available_seats ?? seats;
+  }).catch(() => setDemo(true));
 
   form.addEventListener("input", event => {
     error.textContent = "";
@@ -207,33 +284,77 @@ function initBooking(form, params) {
       return;
     }
     try {
-      showError(people, fieldError(people) || capacityError(savedBookings()));
+      showError(people, fieldError(people) || capacityError(demo ? demoSeats(savedBookings()) : seats));
     } catch {
       showStorageError();
     }
   });
 
-  form.addEventListener("submit", event => {
+  form.addEventListener("submit", async event => {
     event.preventDefault();
+    if (submitting) return;
     error.textContent = "";
-    try {
-      const bookings = savedBookings();
-      if (!validate(form, field => field === people ? capacityError(bookings) : "")) return;
-      const booking = { ...period, room: room.id, people: people.valueAsNumber };
-      sessionStorage.setItem(storageKey, JSON.stringify([...bookings, booking]));
+    if (!validate(form)) return;
 
-      const heading = document.createElement("h2");
-      heading.tabIndex = -1;
-      heading.textContent = "Η δοκιμαστική κράτηση επιβεβαιώθηκε";
-      const details = document.createElement("p");
-      const group = booking.people === 1 ? "1 άτομο" : `${booking.people} άτομα`;
-      details.textContent = `${summary} · ${group}`;
-      form.reset();
-      form.hidden = true;
-      confirmation.append(heading, details);
-      heading.focus();
+    const booking = { ...period, room: room.id, people: people.valueAsNumber };
+    const payload = {
+      ...booking,
+      first_name: form.elements["first-name"].value.trim(),
+      last_name: form.elements["last-name"].value.trim(),
+      student_id: form.elements["student-id"].value.trim(),
+      purpose: purpose.value,
+    };
+
+    submitting = true;
+    form.setAttribute("aria-busy", "true");
+    submit.setAttribute("aria-disabled", "true");
+    try {
+      await initialAvailability;
+      let availability;
+      try {
+        availability = await fetchRooms({ ...period, people: booking.people });
+      } catch {
+        setDemo(true);
+        try {
+          const bookings = savedBookings();
+          seats = demoSeats(bookings);
+          if (booking.people > seats) {
+            error.textContent = `Διαθέσιμες θέσεις για όλο το διάστημα: ${seats}.`;
+            return;
+          }
+          sessionStorage.setItem(storageKey, JSON.stringify([...bookings, booking]));
+          confirmBooking(booking);
+        } catch {
+          showStorageError();
+        }
+        return;
+      }
+
+      setDemo(false);
+      if (availability.error) {
+        error.textContent = availability.error;
+        return;
+      }
+      seats = availability.options.find(option => option.id === room.id)?.available_seats ?? seats;
+      const response = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (response.status === 201 && result?.code) {
+        confirmBooking(booking, result.code);
+      } else if ((response.status === 400 || response.status === 409) && result?.error) {
+        error.textContent = result.error;
+      } else {
+        throw new Error();
+      }
     } catch {
-      showStorageError();
+      error.textContent = "Δεν ήταν δυνατή η επιβεβαίωση της κράτησης από τον διακομιστή.";
+    } finally {
+      submitting = false;
+      form.removeAttribute("aria-busy");
+      submit.removeAttribute("aria-disabled");
     }
   });
 
